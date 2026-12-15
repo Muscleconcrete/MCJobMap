@@ -1033,6 +1033,7 @@ function applyFilters(){
   if(FILTERS.company) list=list.filter(c=>(c.company||'')===FILTERS.company);
   if(FILTERS.state) list=list.filter(c=>stateOf(c)===FILTERS.state);
   if(FILTERS.radius&&FILTERS.center) list=list.filter(c=>milesBetween(c,FILTERS.center)<=FILTERS.radius);
+  if(FILTERS.lead) list=list.filter(c=>c.status!=='completed'); // finished jobs have no lead clock
   if(FILTERS.lead==='over') list=list.filter(c=>{const lb=leadBadge(c);return lb&&lb.days<0;});
   else if(FILTERS.lead==='wait') list=list.filter(c=>c.ready&&!isNaN(new Date(c.ready).getTime()));
   renderLeadList(list);
