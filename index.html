@@ -183,28 +183,6 @@
   .wb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wb-name b{color:var(--accent);font-weight:700}
   .wb-lead{font-size:10px;font-weight:600;white-space:nowrap;margin-left:4px}
-  /* dispatch AI */
-  #aiBtn.active{background:var(--accent);color:#131313}
-  #aiPanel{position:absolute;left:56px;top:60px;z-index:1195;width:390px;max-width:92vw;background:var(--bg2);border:1px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.55);display:none;flex-direction:column;max-height:76vh}
-  #aiPanel.show{display:flex}
-  .ai-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-family:'Barlow Condensed';font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border-bottom:1px dashed var(--line);flex:none}
-  .ai-head button{border:1px solid var(--line);background:none;border-radius:6px;height:24px;min-width:24px;color:var(--muted);cursor:pointer;font-size:12px}
-  .ai-head button:hover{border-color:var(--accent);color:var(--accent)}
-  #aiMsgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-height:120px}
-  .ai-m{font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-word}
-  .ai-q{background:rgba(244,180,26,.12);border:1px solid rgba(244,180,26,.35);align-self:flex-end;max-width:85%}
-  .ai-a{background:var(--card);border:1px solid var(--line);align-self:flex-start;max-width:95%}
-  .ai-s{font-size:11px;color:var(--muted);align-self:center;text-align:center;padding:2px 6px}
-  .ai-foot{flex:none;display:flex;gap:6px;padding:10px 12px;border-top:1px dashed var(--line)}
-  #aiIn{flex:1;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:13px;font-family:'Inter',sans-serif;min-width:0}
-  #aiIn:focus{border-color:var(--accent);outline:none}
-  #aiSend{border:1px solid var(--accent);background:var(--accent);color:#131313;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif}
-  #aiSend:disabled{opacity:.5;cursor:default}
-  .ai-setup{padding:14px;font-size:12.5px;line-height:1.65;color:var(--text);overflow-y:auto}
-  .ai-setup input{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:8px 10px;font-size:12.5px;margin:8px 0}
-  .ai-setup input:focus{border-color:var(--accent);outline:none}
-  .ai-setup button{border:1px solid var(--accent);background:var(--accent);color:#131313;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif}
-  .ai-setup a{color:var(--sky)}
   .wb-chip{font-family:'Barlow Condensed';font-weight:700;font-size:11px;letter-spacing:.05em;padding:2px 7px;border-radius:4px;white-space:nowrap}
   .wb-chip.ok{border:1px solid #2eb673;color:#2eb673}
   .wb-chip.warn{border:1px solid #f0d020;color:#f0d020}
@@ -1760,26 +1738,6 @@ L.DomEvent.disableClickPropagation(alPanel);
 document.getElementById('alClose').onclick=()=>alPanel.classList.remove('show');
 renderAlerts();
 
-// ===== Dispatch AI — a Claude assistant that can see the whole board =====
-const AI_MODEL='claude-sonnet-5-5', AI_MAX_WX=30;
-let AI_HIST=[], AI_BUSY=false, AI_WXSUM=null;
-function getAiKey(){ try{ return localStorage.getItem('mcAiKey')||''; }catch(e){ return ''; } }
-function setAiKey(k){ try{ k?localStorage.setItem('mcAiKey',k):localStorage.removeItem('mcAiKey'); }catch(e){} }
-const aiBtnCtl=L.control({position:'topleft'});
-aiBtnCtl.onAdd=function(){
-  const d=L.DomUtil.create('div','leaflet-bar');
-  d.innerHTML='<a href="#" id="aiBtn" title="Dispatch AI — ask about weather & scheduling" role="button" aria-label="Dispatch AI">✨</a>';
-  L.DomEvent.disableClickPropagation(d);
-  d.querySelector('a').onclick=e=>{e.preventDefault();
-    const p=document.getElementById('aiPanel');
-    const on=!p.classList.contains('show');
-    p.classList.toggle('show',on);
-    document.getElementById('aiBtn').classList.toggle('active',on);
-    if(on) aiRender();
-  };
-  return d;
-};
-aiBtnCtl.addTo(map);
 
 // ===== Winter: light snowfall over the map (decoration only — ❄ button turns it off) =====
 let SNOW_ON=(()=>{ try{ const v=localStorage.getItem('mcSnow'); if(v==='1')return true; if(v==='0')return false; }catch(e){}
@@ -1828,144 +1786,6 @@ snowBtnCtl.onAdd=function(){
   return d;
 };
 snowBtnCtl.addTo(map);
-const aiPanel=document.createElement('div');
-aiPanel.id='aiPanel';
-aiPanel.innerHTML='<div class="ai-head"><span>Dispatch AI</span><span style="display:flex;gap:6px"><button id="aiKeyBtn" title="Change API key" style="padding:0 8px">key</button><button id="aiClose" aria-label="Close">✕</button></span></div><div id="aiBody" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>';
-document.getElementById('wrap').appendChild(aiPanel);
-L.DomEvent.disableClickPropagation(aiPanel);
-document.getElementById('aiClose').onclick=()=>{aiPanel.classList.remove('show');document.getElementById('aiBtn').classList.remove('active');};
-document.getElementById('aiKeyBtn').onclick=()=>{ if(confirm('Clear the saved API key on this device and enter a new one?')){ setAiKey(''); aiRender(); } };
-function aiRender(){
-  const body=document.getElementById('aiBody');
-  if(!getAiKey()){
-    body.innerHTML=`<div class="ai-setup">
-      <b>One-time setup on this device.</b> The assistant runs on Claude and needs an API key:<br>
-      1. Go to <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> → sign in → <b>API Keys</b> → Create Key<br>
-      2. In <b>Billing</b>, add credit and set a monthly spend limit<br>
-      3. Paste the key (starts with sk-ant-):
-      <input id="aiKeyIn" type="password" placeholder="sk-ant-…" autocomplete="off">
-      <button id="aiKeySave">Connect</button>
-      <div style="color:var(--muted);margin-top:8px">The key is saved on this device only, like the crew PIN. Questions typically cost a cent or two each.</div>
-    </div>`;
-    document.getElementById('aiKeySave').onclick=()=>{
-      const k=document.getElementById('aiKeyIn').value.trim();
-      if(!k) return;
-      setAiKey(k); aiRender();
-    };
-    const ki=document.getElementById('aiKeyIn');
-    ki.onkeydown=e=>{ if(e.key==='Enter') document.getElementById('aiKeySave').click(); };
-    ki.focus();
-    return;
-  }
-  body.innerHTML='<div id="aiMsgs"></div><div class="ai-foot"><input id="aiIn" type="text" placeholder="Where\'s rain this week? Who do we pour Monday?"><button id="aiSend">Ask</button></div>';
-  if(!AI_HIST.length) aiLine('s','Ask about weather, customers, lead times, or what to schedule — I can see the whole board.');
-  else AI_HIST.forEach(m=>aiLine(m.role==='user'?'q':'a',m.content));
-  const inp=document.getElementById('aiIn');
-  document.getElementById('aiSend').onclick=aiAsk;
-  inp.onkeydown=e=>{ if(e.key==='Enter') aiAsk(); };
-  inp.focus();
-}
-function aiLine(kind,text){
-  const msgs=document.getElementById('aiMsgs'); if(!msgs) return null;
-  const el=document.createElement('div');
-  el.className='ai-m '+(kind==='q'?'ai-q':kind==='a'?'ai-a':'ai-s');
-  if(kind==='a') el.innerHTML=esc(text).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
-  else el.textContent=text;
-  msgs.appendChild(el); msgs.scrollTop=msgs.scrollHeight;
-  return el;
-}
-function aiRoster(){
-  const lines=[];
-  for(const c of MASTER_LIST){
-    if(c.status==='completed') continue;
-    if(lines.length>=140){ lines.push('…(list truncated)'); break; }
-    const bits=[STATUS[c.status]?STATUS[c.status].label:(c.rawStatus||'?')];
-    const st=stateOf(c); if(st) bits.push(st);
-    if(c.mark) bits.push(c.mark==='P'?'pour-only':'financed');
-    if(c.company&&c.company!=='Muscle Concrete') bits.push('via '+c.company);
-    if(c.ready){ const d=Math.max(0,Math.round((Date.now()-new Date(c.ready))/86400e3));
-      const lb=leadBadge(c); bits.push('ready '+d+'d ago'+(lb?' ('+lb.text+')':'')); }
-    if(c.inspection===true) bits.push('NEEDS INSPECTION');
-    if(c.mood!=null&&c.mood<=2) bits.push('customer '+MOODS[c.mood].label.toLowerCase());
-    if(c.note) bits.push('note: '+String(c.note).slice(0,70));
-    lines.push('- '+c.name+' ['+bits.join(' | ')+']');
-  }
-  return lines.join('\n')||'(no customers loaded)';
-}
-async function aiWeather(statEl){
-  if(AI_WXSUM&&Date.now()-AI_WXSUM.ts<30*60e3) return AI_WXSUM.text;
-  const SCHED=['scheduled','inhouse','jrcrew','both','paidprep','sitevisit','repair'];
-  const list=MASTER_LIST.filter(c=>SCHED.includes(c.status)&&isFinite(c.lat)).slice(0,AI_MAX_WX);
-  const out=[]; let idx=0, done=0;
-  async function worker(){
-    while(idx<list.length){
-      const c=list[idx++];
-      try{
-        const wx=await fetchWx(c);
-        if(wx.grid){
-          const a=analyzeWx(c,null,wx.hourly,wx.grid,null,wx.ext,wx.om);
-          const days=(a.days||[]).slice(0,6).map(d=>d.dow+':'+d.grade+(d.amt>=0.05?'('+fmtIn(d.amt)+')':'')).join(' ');
-          out.push('- '+c.name+' ('+(stateOf(c)||'?')+'): '+a.chip+' — '+days);
-        }
-      }catch(e){}
-      done++;
-      if(statEl) statEl.textContent='Checking live weather at job sites… '+done+'/'+list.length;
-    }
-  }
-  await Promise.all([worker(),worker(),worker()]);
-  AI_WXSUM={ts:Date.now(),text:out.join('\n')||'(weather unavailable right now)'};
-  return AI_WXSUM.text;
-}
-async function aiAsk(){
-  if(AI_BUSY) return;
-  const inp=document.getElementById('aiIn');
-  const q=inp.value.trim(); if(!q) return;
-  inp.value=''; AI_BUSY=true;
-  const sb=document.getElementById('aiSend'); if(sb) sb.disabled=true;
-  aiLine('q',q);
-  const stat=aiLine('s','Checking live weather at job sites… (first question takes a minute)');
-  let wxText='';
-  try{ wxText=await aiWeather(stat); }catch(e){ wxText='(weather unavailable)'; }
-  if(stat) stat.textContent='Thinking…';
-  const now=new Date();
-  const sys='You are the dispatch assistant inside Muscle Concrete\'s live job map. Muscle Concrete pours concrete slabs and foundations for metal buildings across the eastern US, based in Winston-Salem, NC. '
-    +'Right now it is '+now.toLocaleString([],{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+' Eastern.\n'
-    +'Company scheduling rules: standard jobs need a 2-day window (prep day then pour day, both workable). Pour-only (P) jobs need 1 pourable day; check footers after rain. Repairs and Site Visits are 1-day and rain-tolerant. Never schedule Sunday pours. Saturday pours need plant availability confirmed. "Not ready" (red) customers cannot be scheduled. Lead times count from the ready date at each state\'s published rate (NC/SC/GA/TN/KY/VA/WV 2-4 wks; PA/OH/NJ/DE/MD/DC/MS/AL/FL/LA/TX/OK/NM 3-5 wks; northeast+midwest 4-6 wks; MN/WI/SD/WY/NV 5-7 wks; WA/OR/ID/MT/ND 6-9 wks).\n'
-    +'Weather grades use the WETTEST of three models (NWS, Euro, blend) so crews don\'t get burned: good=pourable; early=rain arrives late, start early; heat=early start; marginal=risky ground or rain chance; rain/wet/freeze=no-go; ~ marks extended-range estimates. Chips like "TUE PREP / WED POUR" are the map\'s own window calls.\n'
-    +'Answer like a sharp dispatcher: name specific customers and specific days, justify briefly, keep it short. Plain text only, **bold** allowed, no tables. If the data doesn\'t cover something, say so instead of guessing.';
-  const userMsg='=== BOARD (all active customers) ===\n'+aiRoster()+'\n\n=== LIVE WEATHER AT SCHEDULABLE JOB SITES ===\n'+wxText+'\n\n=== QUESTION ===\n'+q;
-  AI_HIST.push({role:'user',content:q});
-  const msgs=AI_HIST.slice(0,-1).slice(-8).map(m=>({role:m.role,content:m.content}));
-  msgs.push({role:'user',content:userMsg});
-  try{
-    const r=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{'x-api-key':getAiKey(),'anthropic-version':'2023-06-01','content-type':'application/json',
-        'anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:AI_MODEL,max_tokens:1000,system:sys,messages:msgs})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){
-      AI_HIST.pop();
-      if(r.status===401){ setAiKey(''); if(stat) stat.remove();
-        aiLine('s','That API key was rejected — enter it again.');
-        AI_BUSY=false; if(sb) sb.disabled=false;
-        setTimeout(aiRender,1400); return; }
-      throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
-    }
-    const text=((j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n')).trim()||'(no answer)';
-    if(stat) stat.remove();
-    aiLine('a',text);
-    AI_HIST.push({role:'assistant',content:text});
-    if(AI_HIST.length>16) AI_HIST=AI_HIST.slice(-16);
-  }catch(e){
-    if(stat) stat.remove();
-    aiLine('s','Couldn\'t reach Claude ('+e.message+') — try again.');
-    if(AI_HIST.length&&AI_HIST[AI_HIST.length-1].role==='user') AI_HIST.pop();
-  }
-  AI_BUSY=false;
-  const sb2=document.getElementById('aiSend'); if(sb2) sb2.disabled=false;
-}
-
 // ===== Muscle Intel — rotating live tidbits =====
 const INSIGHTS=[]; let insIdx=0, insTimer=null, insDismissed=false, insStarted=false;
 const insCard=document.createElement('div');
